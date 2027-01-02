@@ -467,6 +467,7 @@ function getPerDiemExpenseInformation(perDiemExpenseInformation: PerDiemExpenseI
     const {comment = '', currency, created, category, tag, customUnit, billable, attendees, reimbursable} = transactionParams;
 
     const amount = computePerDiemExpenseAmount(customUnit);
+    const isNonReimbursable = reimbursable === false;
     const merchant = computePerDiemExpenseMerchant(customUnit, policy);
     const defaultComment = computeDefaultPerDiemExpenseComment(customUnit, currency);
     const finalComment = comment || defaultComment;
@@ -534,6 +535,7 @@ function getPerDiemExpenseInformation(perDiemExpenseInformation: PerDiemExpenseI
                   policyID: chatReport.policyID,
                   payeeAccountID,
                   total: amount,
+                  nonReimbursableTotal: isNonReimbursable ? amount : 0,
                   currency,
                   optimisticIOUReportID: optimisticReportID,
                   reportTransactions,
@@ -567,12 +569,13 @@ function getPerDiemExpenseInformation(perDiemExpenseInformation: PerDiemExpenseI
 
                 if (newReimbursableTotal !== undefined) {
                     iouReport.reimbursableTotal = newReimbursableTotal;
-                } else if (isCurrencyMatching) {
-                    // Per diems are reimbursable, so mirror the change on the freshly tracked reimbursable total.
+                } else if (isCurrencyMatching && !isNonReimbursable) {
                     iouReport.reimbursableTotal = previousReimbursableTotal - amount;
                 }
                 if (newNonReimbursableTotal !== undefined) {
                     iouReport.nonReimbursableTotal = newNonReimbursableTotal;
+                } else if (isCurrencyMatching && isNonReimbursable) {
+                    iouReport.nonReimbursableTotal = (iouReport.nonReimbursableTotal ?? 0) - amount;
                 }
                 if (newUnheldReimbursableTotal !== undefined) {
                     iouReport.unheldReimbursableTotal = newUnheldReimbursableTotal;
@@ -585,7 +588,9 @@ function getPerDiemExpenseInformation(perDiemExpenseInformation: PerDiemExpenseI
                 } else {
                     iouReport.unheldTotal -= amount;
                 }
-                if (newUnheldReimbursableTotal === undefined && isCurrencyMatching) {
+                if (isNonReimbursable && isCurrencyMatching && newNonReimbursableTotal === undefined) {
+                    iouReport.unheldNonReimbursableTotal = (iouReport.unheldNonReimbursableTotal ?? 0) - amount;
+                } else if (!isNonReimbursable && newUnheldReimbursableTotal === undefined && isCurrencyMatching) {
                     iouReport.unheldReimbursableTotal = previousUnheldReimbursableTotal - amount;
                 }
             }

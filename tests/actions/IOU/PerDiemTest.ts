@@ -1016,7 +1016,12 @@ describe('PerDiem', () => {
                 };
             }
 
-            function getPerDiemInformation(parentChatReport: Report, policy?: Policy, personalDetailsByLogins: PersonalDetailsByLogin = RORY_PERSONAL_DETAILS_BY_LOGINS) {
+            function getPerDiemInformation(
+                parentChatReport: Report,
+                policy?: Policy,
+                personalDetailsByLogins: PersonalDetailsByLogin = RORY_PERSONAL_DETAILS_BY_LOGINS,
+                reimbursable = true,
+            ) {
                 return getPerDiemExpenseInformation({
                     parentChatReport,
                     getCurrencyDecimals: getCurrencyDecimalsLocal,
@@ -1032,6 +1037,7 @@ describe('PerDiem', () => {
                             subRates: [{id: 'lodging_1', name: 'Lodging', rate: 150, quantity: 1}],
                             quantity: 1,
                         },
+                        reimbursable,
                         attendees: [],
                     }),
                     participantParams: createMock<RequestMoneyParticipantParams>({
@@ -1069,6 +1075,49 @@ describe('PerDiem', () => {
                 await Onyx.merge(`${ONYXKEYS.COLLECTION.POLICY}${PER_DIEM_POLICY_ID}`, {id: PER_DIEM_POLICY_ID, type: CONST.POLICY.TYPE.TEAM, role: CONST.POLICY.ROLE.USER});
                 await Onyx.merge(`${ONYXKEYS.COLLECTION.REPORT}${PER_DIEM_CHAT_REPORT_ID}`, perDiemChatReport);
                 await waitForBatchedUpdates();
+            });
+
+            it.each([
+                {reimbursable: false, reimbursableTotal: 0, nonReimbursableTotal: -2650, unheldNonReimbursableTotal: -2150},
+                {reimbursable: true, reimbursableTotal: -150, nonReimbursableTotal: -2500, unheldNonReimbursableTotal: -2000},
+            ])(
+                'updates the pending per diem breakdown with reimbursable set to $reimbursable',
+                async ({reimbursable, reimbursableTotal, nonReimbursableTotal, unheldNonReimbursableTotal}) => {
+                    // Given a draft with only non-reimbursable expenses, including one on hold
+                    await Onyx.merge(`${ONYXKEYS.COLLECTION.REPORT}${OLDER_REPORT_ID}`, {
+                        ...buildOutstandingExpenseReport(OLDER_REPORT_ID, '2024-01-02'),
+                        total: -2500,
+                        nonReimbursableTotal: -2500,
+                        reimbursableTotal: 0,
+                        unheldTotal: -2000,
+                        unheldNonReimbursableTotal: -2000,
+                        unheldReimbursableTotal: 0,
+                    });
+                    await waitForBatchedUpdates();
+
+                    // When the per diem is added before the server responds
+                    const {iouReport, transaction} = getPerDiemInformation(perDiemChatReport, undefined, RORY_PERSONAL_DETAILS_BY_LOGINS, reimbursable);
+
+                    // Then the draft counts the expense once in the matching subtotal and keeps the held amount separate
+                    expect(transaction.reimbursable).toBe(reimbursable);
+                    expect(iouReport).toMatchObject({
+                        total: -2650,
+                        reimbursableTotal,
+                        nonReimbursableTotal,
+                        unheldTotal: -2150,
+                        unheldReimbursableTotal: reimbursableTotal,
+                        unheldNonReimbursableTotal,
+                    });
+                },
+            );
+
+            it('starts a new report with a non-reimbursable per diem', () => {
+                // Given a workspace with no outstanding report
+                // When a non-reimbursable per diem creates the first report
+                const {iouReport} = getPerDiemInformation(perDiemChatReport, undefined, RORY_PERSONAL_DETAILS_BY_LOGINS, false);
+
+                // Then the full amount counts as non-reimbursable before sync
+                expect(iouReport).toMatchObject({total: -150, reimbursableTotal: 0, nonReimbursableTotal: -150, unheldReimbursableTotal: 0, unheldNonReimbursableTotal: -150});
             });
 
             it('adds the per diem expense to the submitter outstanding report instead of creating a new one', async () => {
