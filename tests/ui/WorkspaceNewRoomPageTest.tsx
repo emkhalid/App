@@ -14,6 +14,7 @@ import type * as ValueSelectionListModule from '@components/ValuePicker/ValueSel
 import type * as ReportActionsModule from '@libs/actions/Report';
 import {addPolicyReport} from '@libs/actions/Report';
 
+import RoomValuePicker from '@pages/workspace/RoomValuePicker.android';
 import WorkspaceNewRoomPage from '@pages/workspace/WorkspaceNewRoomPage';
 
 import CONST from '@src/CONST';
@@ -165,6 +166,33 @@ describe('WorkspaceNewRoomPage option state and submit', () => {
     afterEach(() => {
         cleanup();
         jest.restoreAllMocks();
+    });
+
+    it('uses the latest Android room form handler even when the picker selection has not changed', async () => {
+        // Given an open picker whose selection callback was captured before a text edit
+        const original = jest.fn();
+        const latest = jest.fn();
+        const picker = (update: () => void) => (
+            <ComposeProviders components={[OnyxListItemProvider, LocaleContextProvider, HTMLEngineProvider]}>
+                <RoomValuePicker
+                    ref={null}
+                    label="Workspace"
+                    value={adminPolicy.id}
+                    onInputChange={update}
+                />
+            </ComposeProviders>
+        );
+        const page = render(picker(original));
+        const select = mockRoomPickers.get('Workspace')?.onInputChange;
+        expect(select).toBeDefined();
+
+        // When a text edit replaces the form handler before the user chooses a workspace
+        page.rerender(picker(latest));
+        act(() => select?.(memberPolicy.id));
+
+        // Then the selection goes to the current form without replaying the old handler
+        expect(latest).toHaveBeenCalledWith(memberPolicy.id);
+        expect(original).not.toHaveBeenCalled();
     });
 
     it.each(Object.values(CONST.REPORT.WRITE_CAPABILITIES))('submits selected capability %s and each offered visibility', async (capability) => {

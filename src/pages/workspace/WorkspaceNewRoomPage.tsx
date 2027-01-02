@@ -9,7 +9,6 @@ import type {AnimatedTextInputRef} from '@components/RNTextInput';
 import RoomNameInput from '@components/RoomNameInput';
 import ScreenWrapper from '@components/ScreenWrapper';
 import TextInput from '@components/TextInput';
-import ValuePicker from '@components/ValuePicker';
 
 import useBottomSafeSafeAreaPaddingStyle from '@hooks/useBottomSafeSafeAreaPaddingStyle';
 import useHeaderAreaHeight from '@hooks/useHeaderAreaHeight';
@@ -42,6 +41,8 @@ import type {ValueOf} from 'type-fest';
 import {useIsFocused} from '@react-navigation/core';
 import React, {useEffect, useImperativeHandle, useRef, useState} from 'react';
 import {View} from 'react-native';
+
+import RoomValuePicker from './RoomValuePicker';
 
 function findRoomOption<TValue extends string>(options: Array<{value: TValue}>, value: FormValue | undefined) {
     return options.find((option) => option.value === value);
@@ -323,7 +324,7 @@ function WorkspaceNewRoomPage({ref, policyID: lockedPolicyID}: WorkspaceNewRoomP
                     ) : (
                         <View style={[styles.mhn5]}>
                             <InputWrapper
-                                InputComponent={ValuePicker}
+                                InputComponent={RoomValuePicker}
                                 inputID={INPUT_IDS.POLICY_ID}
                                 label={translate('workspace.common.workspace')}
                                 items={workspaceOptions}
@@ -336,7 +337,7 @@ function WorkspaceNewRoomPage({ref, policyID: lockedPolicyID}: WorkspaceNewRoomP
                     {isAdminPolicy && (
                         <View style={styles.mhn5}>
                             <InputWrapper
-                                InputComponent={ValuePicker}
+                                InputComponent={RoomValuePicker}
                                 inputID={INPUT_IDS.WRITE_CAPABILITY}
                                 label={translate('writeCapabilityPage.label')}
                                 items={writeCapabilityOptions}
@@ -352,7 +353,7 @@ function WorkspaceNewRoomPage({ref, policyID: lockedPolicyID}: WorkspaceNewRoomP
                     )}
                     <View style={[styles.mb1, styles.mhn5]}>
                         <InputWrapper
-                            InputComponent={ValuePicker}
+                            InputComponent={RoomValuePicker}
                             inputID={INPUT_IDS.VISIBILITY}
                             label={translate('newRoomPage.visibility')}
                             items={visibilityOptions}
